@@ -1,5 +1,7 @@
 # Self-Healing Home Assistant
 
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Support_this_project-F16061?logo=ko-fi&logoColor=white)](https://ko-fi.com/wizz666)
+
 AI-driven log analysis with an approval workflow and PIN-protected auto-fix mode for Home Assistant.
 
 > **No similar integration exists in HACS.** This fills a real gap — instead of manually copy-pasting logs into an AI chat, Self-Healing does it automatically on a schedule or on demand, then waits for your approval before taking any action.
@@ -198,6 +200,14 @@ Recurring findings (seen in the previous run) are shown as `[RECURRING]` and do 
 
 ### v1.0
 - Initial release: log analysis, approval workflow, PIN-protected auto-fix
+
+---
+
+## Support
+
+If you find this useful, a coffee is always appreciated ☕
+
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/wizz666)
 
 ---
 
