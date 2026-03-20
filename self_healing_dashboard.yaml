@@ -1,0 +1,428 @@
+title: Self-Healing
+views:
+  - title: Diagnostik
+    path: self-healing
+    icon: mdi:stethoscope
+    cards:
+
+      # ── Banner ────────────────────────────────────────────────────────────
+      - type: custom:button-card
+        name: "Self-Healing HA"
+        label: "AI-driven logganalys med åtgärdsförslag"
+        show_label: true
+        show_icon: true
+        icon: mdi:stethoscope
+        tap_action:
+          action: none
+        extra_styles: |
+          @keyframes hdr-heal {
+            0%   { background-position: 0% 50%; }
+            50%  { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+          }
+          @keyframes steth-pulse {
+            0%, 100% { transform: scale(1) rotate(0deg); }
+            25%       { transform: scale(1.1) rotate(-5deg); }
+            75%       { transform: scale(1.1) rotate(5deg); }
+          }
+        styles:
+          card:
+            - background: "linear-gradient(-45deg, #1a1a2e, #16213e, #0f3460, #1a1a2e)"
+            - background-size: "300% 300%"
+            - animation: "hdr-heal 12s ease infinite"
+            - border-radius: 20px
+            - padding: "18px 24px"
+            - box-shadow: "0 8px 32px rgba(15, 52, 96, 0.60)"
+          grid:
+            - grid-template-areas: '"i n" "i l"'
+            - grid-template-rows: "min-content min-content"
+            - grid-template-columns: "min-content 1fr"
+          icon:
+            - color: "rgba(100, 200, 255, 0.95)"
+            - width: 40px
+            - animation: "steth-pulse 4s ease-in-out infinite"
+          name:
+            - font-size: 22px
+            - font-weight: 800
+            - color: white
+            - text-align: left
+          label:
+            - font-size: 12px
+            - color: "rgba(255,255,255,0.55)"
+            - text-align: left
+
+      # ── Vänster: Findings + Godkännanden ─────────────────────────────────
+      - type: vertical-stack
+        cards:
+
+          # Status-rad
+          - type: entities
+            card_mod:
+              style: |
+                ha-card {
+                  background: #1a1f2e;
+                  border: 1px solid rgba(100,150,255,0.15);
+                  border-radius: 16px;
+                  --primary-text-color: #c8d8f0;
+                  --secondary-text-color: rgba(160,190,230,0.75);
+                  --state-icon-color: rgba(100,160,255,0.85);
+                }
+            entities:
+              - entity: sensor.self_healing_findings
+                name: "Antal fynd"
+                icon: mdi:alert-circle-outline
+              - entity: sensor.self_healing_status
+                name: "Status"
+                icon: mdi:heart-pulse
+              - entity: sensor.self_healing_pending_count
+                name: "Väntande godkännanden"
+                icon: mdi:clock-alert-outline
+              - type: attribute
+                entity: sensor.self_healing_findings
+                attribute: last_run
+                name: "Senast analyserad"
+                icon: mdi:clock-outline
+              - type: attribute
+                entity: sensor.self_healing_findings
+                attribute: summary
+                name: "Sammanfattning"
+                icon: mdi:text-short
+
+          # Väntande godkännanden
+          - type: markdown
+            card_mod:
+              style: |
+                ha-card {
+                  background: #2a2010;
+                  border: 1px solid rgba(255,200,50,0.30);
+                  border-radius: 16px;
+                  color: #f0e0b0;
+                }
+                ha-markdown { padding: 12px 16px; font-size: 13px; line-height: 1.5; }
+            content: |
+              {% set count = states('sensor.self_healing_pending_count') | int(0) %}
+              {% if count == 0 %}
+              Inga väntande åtgärder.
+              {% else %}
+              Väntande godkännanden ({{ count }} st)
+
+              {% set items = state_attr('sensor.self_healing_pending_count', 'pending') %}
+              {% if items %}
+              {% for item in items %}
+              {{ loop.index }}. {{ item.title }}
+              {{ item.description }}
+              Åtgärd: {{ item.suggestion }}
+
+              ---
+              {% endfor %}
+              {% endif %}
+              {% endif %}
+
+          # Alla fynd
+          - type: markdown
+            card_mod:
+              style: |
+                ha-card {
+                  background: #1a1f2e;
+                  border: 1px solid rgba(100,150,255,0.15);
+                  border-radius: 16px;
+                  color: #c8d8f0;
+                }
+                ha-markdown { padding: 10px 14px; font-size: 12px; line-height: 1.5; }
+                ha-markdown p { font-size: 12px; margin: 2px 0; }
+                ha-markdown hr { margin: 6px 0; opacity: 0.15; }
+            content: |
+              {% set st = states('sensor.self_healing_findings') %}
+              {% if st in ['unavailable', 'unknown', 'none'] %}
+              Ingen analys körd ännu. Klicka "Analysera nu" till höger.
+              {% else %}
+              {% set data = state_attr('sensor.self_healing_findings', 'findings') %}
+              {% if data and data | length > 0 %}
+              {% for f in data %}
+              {{ '[FEL]' if f.severity == 'error' else '[VARNING]' if f.severity == 'warning' else '[INFO]' }} {{ '[NY]' if f.is_new else '[ÅTER]' }} {{ f.title }}
+
+              {{ f.description }}
+
+              Förslag: {{ f.suggestion }} ({{ 'AI kan åtgärda' if f.fix_type != 'manual' else 'manuell åtgärd' }})
+
+              ---
+              {% endfor %}
+              {% else %}
+              Inga problem hittades – HA ser frisk ut!
+              {% endif %}
+              {% endif %}
+
+      # ── Höger: Kontroll ───────────────────────────────────────────────────
+      - type: vertical-stack
+        cards:
+
+          # Analysera-knapp
+          - type: custom:button-card
+            name: "Analysera nu"
+            label: "Hämtar loggar och kör AI-analys"
+            show_label: true
+            icon: mdi:magnify-scan
+            tap_action:
+              action: call-service
+              service: pyscript.self_healing_analyze
+            styles:
+              card:
+                - background: "#0d3a5c"
+                - border: "1px solid rgba(100,200,255,0.40)"
+                - border-radius: "14px"
+                - padding: "14px"
+              name:
+                - font-size: "15px"
+                - font-weight: "700"
+                - color: "rgb(100,200,255)"
+              label:
+                - font-size: "12px"
+                - color: "rgba(180,220,255,0.80)"
+              icon:
+                - color: "rgb(100,200,255)"
+                - width: "26px"
+
+          # Godkänn-knapp
+          - type: custom:button-card
+            name: "Godkänn åtgärd"
+            label: "AI utför föreslagen åtgärd (första i listan)"
+            show_label: true
+            icon: mdi:check-circle-outline
+            tap_action:
+              action: call-service
+              service: pyscript.self_healing_approve
+            styles:
+              card:
+                - background: "#0a3d20"
+                - border: "1px solid rgba(34,197,94,0.40)"
+                - border-radius: "14px"
+                - padding: "14px"
+              name:
+                - font-size: "15px"
+                - font-weight: "700"
+                - color: "rgb(74,222,128)"
+              label:
+                - font-size: "12px"
+                - color: "rgba(134,239,172,0.80)"
+              icon:
+                - color: "rgb(74,222,128)"
+                - width: "26px"
+
+          # Avvisa-knapp
+          - type: custom:button-card
+            name: "Avvisa åtgärd"
+            label: "Jag löser det själv – notis tas bort"
+            show_label: true
+            icon: mdi:close-circle-outline
+            tap_action:
+              action: call-service
+              service: pyscript.self_healing_decline
+            styles:
+              card:
+                - background: "#3d0a0a"
+                - border: "1px solid rgba(239,68,68,0.40)"
+                - border-radius: "14px"
+                - padding: "14px"
+              name:
+                - font-size: "15px"
+                - font-weight: "700"
+                - color: "rgb(252,165,165)"
+              label:
+                - font-size: "12px"
+                - color: "rgba(252,165,165,0.75)"
+              icon:
+                - color: "rgb(252,165,165)"
+                - width: "26px"
+
+          # Rensa allt
+          - type: custom:button-card
+            name: "Rensa alla"
+            label: "Ta bort alla notiser och rensa kön"
+            show_label: true
+            icon: mdi:notification-clear-all
+            tap_action:
+              action: call-service
+              service: pyscript.self_healing_dismiss_all
+            styles:
+              card:
+                - background: "#1e2433"
+                - border: "1px solid rgba(255,255,255,0.15)"
+                - border-radius: "14px"
+                - padding: "14px"
+              name:
+                - font-size: "15px"
+                - font-weight: "600"
+                - color: "rgba(200,210,230,0.90)"
+              label:
+                - font-size: "12px"
+                - color: "rgba(160,175,200,0.70)"
+              icon:
+                - color: "rgba(180,195,220,0.80)"
+                - width: "24px"
+
+          # Auto-fix status (markdown – full kontroll över text)
+          - type: markdown
+            card_mod:
+              style: |
+                ha-card {
+                  background: #2a1f00;
+                  border: 1px solid rgba(255,200,50,0.25);
+                  border-radius: 16px;
+                  color: #d0c080;
+                }
+                ha-markdown { padding: 10px 14px; font-size: 13px; }
+            content: |
+              {% set active = is_state('input_boolean.self_healing_auto_fix', 'on') %}
+              {% set expires = states('input_text.self_healing_autofix_expires') %}
+              {% set pin_set = states('input_text.self_healing_pin_hash') not in ['', 'unknown', 'none'] %}
+              Auto-fix-läge: {{ 'På — utgår ' + expires[:16] | replace('T', ' ') if active and expires not in ['', 'unknown', 'none'] else 'På' if active else 'Av' }}
+              {% if not pin_set %}
+              PIN ej konfigurerad — sätt PIN nedan för att aktivera.
+              {% endif %}
+
+          # Auto-fix inställningar
+          - type: entities
+            title: "Auto-fix"
+            card_mod:
+              style: |
+                ha-card {
+                  background: #1e2810;
+                  border: 1px solid rgba(100,200,50,0.18);
+                  border-radius: 16px;
+                  --primary-text-color: #c8e8b0;
+                  --secondary-text-color: rgba(160,210,120,0.75);
+                  --state-icon-color: rgba(100,200,80,0.85);
+                }
+            entities:
+              - entity: input_text.self_healing_unlock_input
+                name: "PIN-kod"
+                icon: mdi:lock-outline
+              - entity: input_number.self_healing_autofix_hours
+                name: "Aktiv i (timmar)"
+
+          - type: horizontal-stack
+            cards:
+              - type: custom:button-card
+                name: "Aktivera"
+                icon: mdi:robot-excited-outline
+                tap_action:
+                  action: call-service
+                  service: pyscript.self_healing_unlock_autofix
+                styles:
+                  card:
+                    - background: "#2a1f00"
+                    - border: "1px solid rgba(255,200,50,0.40)"
+                    - border-radius: "12px"
+                    - padding: "12px 8px"
+                  name:
+                    - font-size: "13px"
+                    - font-weight: "700"
+                    - color: "rgb(255,210,60)"
+                  icon:
+                    - color: "rgb(255,210,60)"
+                    - width: "22px"
+
+              - type: custom:button-card
+                name: "Stäng av"
+                icon: mdi:robot-off-outline
+                tap_action:
+                  action: call-service
+                  service: pyscript.self_healing_lock_autofix
+                styles:
+                  card:
+                    - background: "#1e2433"
+                    - border: "1px solid rgba(255,255,255,0.15)"
+                    - border-radius: "12px"
+                    - padding: "12px 8px"
+                  name:
+                    - font-size: "13px"
+                    - font-weight: "600"
+                    - color: "rgba(200,210,230,0.85)"
+                  icon:
+                    - color: "rgba(180,195,220,0.75)"
+                    - width: "22px"
+
+          # PIN-hantering
+          - type: entities
+            title: "PIN-hantering"
+            card_mod:
+              style: |
+                ha-card {
+                  background: #1f1a2e;
+                  border: 1px solid rgba(180,100,255,0.18);
+                  border-radius: 16px;
+                  --primary-text-color: #d8c8f0;
+                  --secondary-text-color: rgba(190,160,230,0.75);
+                  --state-icon-color: rgba(160,100,230,0.85);
+                }
+            entities:
+              - type: button
+                name: "Sätt PIN (skriv PIN i fältet ovan)"
+                icon: mdi:shield-key-outline
+                action_name: "Sätt"
+                tap_action:
+                  action: call-service
+                  service: pyscript.self_healing_setup_pin
+                  service_data:
+                    pin: "{{ states('input_text.self_healing_unlock_input') }}"
+              - type: button
+                name: "Byt PIN (gammal PIN i fältet)"
+                icon: mdi:shield-refresh-outline
+                action_name: "Byt"
+                tap_action:
+                  action: call-service
+                  service: pyscript.self_healing_change_pin
+                  service_data:
+                    old_pin: "{{ states('input_text.self_healing_unlock_input') }}"
+                    new_pin: "ange_ny_pin_här"
+
+          # Analys-inställningar
+          - type: entities
+            title: "Analys-inställningar"
+            card_mod:
+              style: |
+                ha-card {
+                  background: #1a1f2e;
+                  border: 1px solid rgba(100,150,255,0.15);
+                  border-radius: 16px;
+                  --primary-text-color: #c8d8f0;
+                  --secondary-text-color: rgba(160,190,230,0.75);
+                  --state-icon-color: rgba(100,160,255,0.85);
+                }
+            entities:
+              - entity: input_text.self_healing_ai_provider
+                name: "Provider"
+                icon: mdi:brain
+              - entity: input_text.self_healing_ai_key
+                name: "API-nyckel"
+                icon: mdi:key-outline
+              - entity: input_text.self_healing_ai_base_url
+                name: "Base URL (valfri)"
+                icon: mdi:web
+              - entity: input_text.self_healing_ai_model
+                name: "Modell (valfri)"
+                icon: mdi:cube-outline
+              - entity: input_text.self_healing_addon_slugs
+                name: "Addon-loggar"
+                icon: mdi:puzzle-outline
+              - entity: input_text.self_healing_notify_target
+                name: "Mobilnotifikation"
+                icon: mdi:cellphone-arrow-down
+              - entity: input_boolean.self_healing_auto_schedule
+                name: "Schemalagd (var 6h)"
+
+          # Info
+          - type: markdown
+            content: |
+              **Provider-genvägar** (base URL + modell fylls i auto):
+              `groq` · `ollama` · `lmstudio` · `openrouter` · `openai` · `anthropic` · `ha_ai_task`
+
+              Valfri provider med eget API: ange provider-namn, base URL och modell manuellt.
+
+              Tom nyckel + groq = lånar från AI Hub (om installerat) → Grocery Tracker (om installerat). Annars krävs egen nyckel från groq.com (gratis). Ollama/LM Studio kräver ingen nyckel.
+
+              Addon-loggar: `auto` = alla körande addons, eller t.ex. `mqtt,zigbee2mqtt,esphome`.
+
+              Mobilnotis: ange `mobile_app_<enhetsnamn>` (Inställningar → Appar → Companion).
+
+              Fynd märks [NY] eller [ÅTER] — bara nya köas och notifieras.

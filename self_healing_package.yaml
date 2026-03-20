@@ -1,0 +1,71 @@
+# =============================================================
+# SELF-HEALING HOME ASSISTANT – Helpers & Schema
+# =============================================================
+
+input_text:
+  self_healing_ai_provider:
+    name: "Self-Healing – AI-leverantör"
+    initial: "groq"
+    max: 50
+
+  self_healing_ai_key:
+    name: "Self-Healing – API-nyckel (lämna tom = använd Groq-nyckel från Grocery)"
+    initial: ""
+    max: 255
+
+  self_healing_ai_base_url:
+    name: "Self-Healing – AI Base URL (lämna tom = auto från provider)"
+    initial: ""
+    max: 255
+
+  self_healing_ai_model:
+    name: "Self-Healing – AI Modell (lämna tom = auto från provider)"
+    initial: ""
+    max: 100
+
+  self_healing_pin_hash:
+    name: "Self-Healing – PIN-hash (SHA256)"
+    initial: ""
+    max: 64
+
+  self_healing_unlock_input:
+    name: "Self-Healing – Ange PIN"
+    initial: ""
+    max: 50
+    mode: password
+
+  self_healing_autofix_expires:
+    name: "Self-Healing – Auto-fix utgår"
+    initial: ""
+    max: 30
+
+  self_healing_notify_target:
+    name: "Self-Healing – Mobilnotifikation (t.ex. mobile_app_iphone)"
+    initial: ""
+    max: 80
+
+  self_healing_addon_slugs:
+    name: "Self-Healing – Addon-loggar (auto eller komma-separerade slugs)"
+    initial: "auto"
+    max: 255
+
+input_boolean:
+  self_healing_auto_schedule:
+    name: "Self-Healing – Schemalagd analys (var 6:e timme)"
+    initial: false
+    icon: mdi:clock-check-outline
+
+  self_healing_auto_fix:
+    name: "Self-Healing – Auto-fix aktivt"
+    initial: false
+    icon: mdi:robot-excited-outline
+
+input_number:
+  self_healing_autofix_hours:
+    name: "Self-Healing – Auto-fix varaktighet (timmar)"
+    initial: 24
+    min: 1
+    max: 168
+    step: 1
+    unit_of_measurement: "h"
+    icon: mdi:timer-outline
